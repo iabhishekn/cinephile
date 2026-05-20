@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cinephile — Film & Series Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo" onclick="switchView('browse')">Cin<span>e</span>phile</div>
+    <nav>
+      <button class="nav-btn active" data-view="browse" onclick="switchView('browse')">Browse</button>
+      <button class="nav-btn" data-view="search" onclick="switchView('search')">Search</button>
+      <button class="nav-btn" data-view="watchlist" onclick="switchView('watchlist')">Watchlist</button>
+      <button class="nav-btn" data-view="watched" onclick="switchView('watched')">Watched</button>
+      <button class="nav-btn" data-view="stats" onclick="switchView('stats')">Stats</button>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="openSettings()" title="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- BROWSE VIEW -->
+  <section class="view active" id="view-browse">
+    <div class="media-toggle" id="media-toggle">
+      <button class="mt-btn active" data-media="movie" onclick="setBrowseMedia('movie')">Films</button>
+      <button class="mt-btn" data-media="tv" onclick="setBrowseMedia('tv')">Series</button>
+    </div>
+    <div class="filter-row" id="mood-row">
+      <span class="mood-lead">In the mood for…</span>
+      <button class="chip" data-mood="cozy" onclick="applyMood('cozy')">Cozy</button>
+      <button class="chip" data-mood="mindbending" onclick="applyMood('mindbending')">Mind-bending</button>
+      <button class="chip" data-mood="thrilling" onclick="applyMood('thrilling')">Thrilling</button>
+      <button class="chip" data-mood="tearjerker" onclick="applyMood('tearjerker')">Tearjerker</button>
+      <button class="chip" data-mood="feelgood" onclick="applyMood('feelgood')">Feel-Good</button>
+      <button class="chip" data-mood="epic" onclick="applyMood('epic')">Epic</button>
+    </div>
+    <div id="mood-section" style="display:none;"></div>
+    <div id="hero-container"></div>
+    <div id="continue-section" style="display:none;"></div>
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title-sub">This Week</div>
+          <h2 class="section-title">Trending</h2>
+        </div>
+      </div>
+      <div class="grid" id="trending-grid">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title-sub">Audience Favorites</div>
+          <h2 class="section-title">Popular</h2>
+        </div>
+      </div>
+      <div class="grid" id="popular-grid">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title-sub">Critically Acclaimed</div>
+          <h2 class="section-title">Top Rated</h2>
+        </div>
+      </div>
+      <div class="grid" id="toprated-grid">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCH VIEW -->
+  <section class="view" id="view-search">
+    <div class="section-header">
+      <div>
+        <div class="section-title-sub">Discover</div>
+        <h2 class="section-title">Search the archive</h2>
+      </div>
+    </div>
+    <div class="search-bar">
+      <span class="search-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </span>
+      <input type="text" class="search-input" id="search-input" placeholder="A film, a series, a memory…" autocomplete="off">
+    </div>
+    <div class="grid" id="search-grid"></div>
+    <div class="empty" id="search-empty">
+      <div class="empty-icon">?</div>
+      <div class="empty-title">Start your search</div>
+      <div class="empty-text">Type a film or series title above to explore the TMDB catalog.</div>
+    </div>
+  </section>
+
+  <!-- WATCHLIST VIEW -->
+  <section class="view" id="view-watchlist">
+    <div class="section-header">
+      <div>
+        <div class="section-title-sub">To Watch</div>
+        <h2 class="section-title">Your Watchlist</h2>
+      </div>
+      <div style="display:flex;align-items:center;gap:1rem;margin-left:auto;">
+        <button class="btn btn-ghost" onclick="spinReel()" style="padding:0.6rem 1.1rem;">🎲 Spin the Reel</button>
+        <div class="count-badge" id="watchlist-count" style="margin-left:0;">0 films</div>
+      </div>
+    </div>
+    <div class="filter-row" id="watchlist-filters" style="display:none;">
+      <button class="chip active" data-type="all">All</button>
+      <button class="chip" data-type="movie">Films</button>
+      <button class="chip" data-type="tv">Series</button>
+    </div>
+    <div class="grid" id="watchlist-grid"></div>
+    <div class="empty" id="watchlist-empty">
+      <div class="empty-icon">+</div>
+      <div class="empty-title">Nothing queued yet</div>
+      <div class="empty-text">Save films you want to watch later. Browse trending titles or search for something specific to get started.</div>
+      <button class="btn btn-primary" onclick="switchView('browse')">Browse Films</button>
+    </div>
+  </section>
+
+  <!-- WATCHED VIEW -->
+  <section class="view" id="view-watched">
+    <div class="section-header">
+      <div>
+        <div class="section-title-sub">Your Archive</div>
+        <h2 class="section-title">Watched</h2>
+      </div>
+      <div class="count-badge" id="watched-count">0 films</div>
+    </div>
+    <div class="overview" id="watched-overview" style="display:none;"></div>
+    <div class="filter-row" id="watched-type-filters" style="display:none;">
+      <button class="chip active" data-type="all">All</button>
+      <button class="chip" data-type="movie">Films</button>
+      <button class="chip" data-type="tv">Series</button>
+    </div>
+    <div class="filter-row" id="watched-filters" style="display:none;">
+      <button class="chip active" data-sort="recent">Recently Added</button>
+      <button class="chip" data-sort="rating-desc">Highest Rated</button>
+      <button class="chip" data-sort="rating-asc">Lowest Rated</button>
+      <button class="chip" data-sort="title">Title (A–Z)</button>
+    </div>
+    <div class="grid" id="watched-grid"></div>
+    <div class="empty" id="watched-empty">
+      <div class="empty-icon">★</div>
+      <div class="empty-title">No films logged yet</div>
+      <div class="empty-text">Mark films as watched and rate them — they'll appear here as your personal archive.</div>
+      <button class="btn btn-primary" onclick="switchView('browse')">Browse Films</button>
+    </div>
+  </section>
+
+  <!-- STATS / CINEMA DNA VIEW -->
+  <section class="view" id="view-stats">
+    <div class="section-header">
+      <div>
+        <div class="section-title-sub">Your Taste</div>
+        <h2 class="section-title">Cinema DNA</h2>
+      </div>
+    </div>
+    <div id="stats-body"></div>
+    <div class="empty" id="stats-empty">
+      <div class="empty-icon">✦</div>
+      <div class="empty-title">No data yet</div>
+      <div class="empty-text">Watch and rate a few films and series — your taste profile builds itself from there.</div>
+      <button class="btn btn-primary" onclick="switchView('browse')">Browse Films</button>
+    </div>
+  </section>
+</main>
+
+<!-- Movie Detail Modal -->
+<div class="modal-backdrop" id="movie-modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settings-modal" onclick="if(event.target===this)closeSettings()">
+  <div class="setup-modal">
+    <h2 class="setup-title">Settings</h2>
+    <p class="setup-subtitle">Back up your library or clear your data.</p>
+    <p class="help-text" style="margin-top:0;">
+      <strong style="color:var(--text);">Backup</strong><br>
+      Your library lives only in this browser. Export a JSON file to keep it safe or move it to another device.
+    </p>
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.75rem;">
+      <button class="btn btn-ghost" onclick="exportData()">⤓ Export backup</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('import-file').click()">⤒ Import backup</button>
+      <input type="file" id="import-file" accept="application/json,.json" style="display:none;" onchange="importData(this)">
+    </div>
+    <hr style="margin:2rem 0;border:0;border-top:1px solid var(--border);">
+    <p class="help-text" style="margin-top:0;">
+      <strong style="color:var(--text);">Danger zone</strong><br>
+      Clear all your saved films (watchlist + watched). This cannot be undone.
+    </p>
+    <button class="btn btn-ghost" style="margin-top:0.75rem;color:var(--accent);border-color:var(--accent);" onclick="clearAllData()">Clear All Data</button>
+    <hr style="margin:2rem 0;border:0;border-top:1px solid var(--border);">
+    <button class="btn btn-primary" onclick="closeSettings()">Done</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="reel-modal" onclick="if(event.target===this)closeReel()">
+  <div class="reel">
+    <div class="reel-lead">Tonight you're watching…</div>
+    <div class="reel-poster" id="reel-poster"></div>
+    <div class="reel-name" id="reel-name"></div>
+    <div class="reel-actions" id="reel-actions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
