@@ -483,8 +483,10 @@ async function doSearch(query) {
   grid.innerHTML = '<div class="skeleton"></div>'.repeat(6);
   try {
     const data = await tmdb('/search/multi', { query, include_adult: 'false' });
-    const results = (data.results || []).filter(
-      r => r.media_type === 'movie' || r.media_type === 'tv'
+    // keep films, series, and people (actors/directors); drop people with no photo
+    const results = (data.results || []).filter(r =>
+      r.media_type === 'movie' || r.media_type === 'tv' ||
+      (r.media_type === 'person' && r.profile_path)
     );
     if (results.length === 0) {
       grid.innerHTML = '';
@@ -492,16 +494,36 @@ async function doSearch(query) {
       document.getElementById('search-empty').innerHTML = `
         <div class="empty-icon">∅</div>
         <div class="empty-title">No matches</div>
-        <div class="empty-text">No films or series found for "${escapeHtml(query)}". Try a different title.</div>
+        <div class="empty-text">No films, series, or people found for "${escapeHtml(query)}". Try a different name.</div>
       `;
       return;
     }
-    grid.innerHTML = results.map(m => cardHtml(m)).join('');
+    grid.innerHTML = results.map(r => r.media_type === 'person' ? personCardHtml(r) : cardHtml(r)).join('');
   } catch (e) {
     console.error(e);
     grid.innerHTML = '';
     toast('Search failed');
   }
+}
+
+function personCardHtml(p) {
+  const photo = p.profile_path ? IMG_POSTER + p.profile_path : null;
+  const dept = p.known_for_department === 'Directing' ? 'Director'
+    : p.known_for_department === 'Writing' ? 'Writer'
+    : p.known_for_department === 'Acting' ? 'Actor'
+    : (p.known_for_department || 'Crew');
+  return `
+    <div class="card person-card" onclick="openPerson(${p.id})">
+      <div class="card-poster person-poster">
+        ${photo
+          ? `<img src="${photo}" alt="${escapeHtml(p.name)}" loading="lazy">`
+          : `<div class="card-placeholder">${escapeHtml((p.name || '?')[0])}</div>`}
+        <div class="card-type-badge">${dept}</div>
+      </div>
+      <div class="card-title">${escapeHtml(p.name)}</div>
+      <div class="card-meta"><span class="card-role">Person</span></div>
+    </div>
+  `;
 }
 
 // ============================================================

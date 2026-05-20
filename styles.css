@@ -401,6 +401,7 @@
     letter-spacing: 0.05em;
   }
   .card-role { color: var(--gold); }
+  .person-poster img { object-position: center 18%; }
 
   .card-placeholder {
     width: 100%;
