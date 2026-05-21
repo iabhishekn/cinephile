@@ -196,6 +196,10 @@ async function authSubmit() {
     btn.disabled = false; btn.textContent = original;
   }
 }
+async function signInGoogle() {
+  if (!supa) return;
+  await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+}
 async function signOut() {
   closeProfileMenu();
   if (supa) await supa.auth.signOut();
@@ -240,6 +244,7 @@ async function onLoggedIn(user) {
   state.user = user;
   hideAuth();
   await loadLibrary();
+  await loadLists();
 
   // Backfill media_type for items saved before TV support.
   let migrated = false;
@@ -262,6 +267,7 @@ function onLoggedOut() {
   state.user = null;
   state.watchlist = [];
   state.watched = [];
+  state.lists = [];
   updateWatchlistView();
   updateWatchedView();
   showAuth();
@@ -345,6 +351,7 @@ function switchView(view) {
   window.scrollTo({top: 0, behavior: 'smooth'});
   if (view === 'watchlist') updateWatchlistView();
   if (view === 'watched') updateWatchedView();
+  if (view === 'lists') updateListsView();
   if (view === 'stats') updateStatsView();
   if (view === 'search') {
     setTimeout(() => document.getElementById('search-input').focus(), 100);
@@ -1087,6 +1094,15 @@ function renderTitleModal(m) {
               ${inWatchlist ? '✓ In Watchlist' : '+ Add to Watchlist'}
             </button>
             ${watchedBtn}
+            <button class="btn btn-ghost" onclick="toggleListMenu(event)">+ List</button>
+          </div>
+          <div class="list-menu" id="list-menu">
+            <div class="list-menu-title">Add to a list</div>
+            <div id="list-menu-items">${listPickerItemsHtml(m.id, type)}</div>
+            <div class="list-menu-new">
+              <input id="new-list-name" class="auth-input list-new-input" placeholder="New list name…" onkeydown="if(event.key==='Enter'){createListFromInput(${m.id}, '${type}')}">
+              <button class="btn btn-primary" onclick="createListFromInput(${m.id}, '${type}')">Create</button>
+            </div>
           </div>
           ${entry ? `
             <div class="rating-row">
@@ -1685,6 +1701,139 @@ async function fetchSummary(id, type) {
   } catch (e) {
     return null;
   }
+}
+
+// ============================================================
+// LISTS — custom user lists, stored in the Supabase `lists` table
+// ============================================================
+async function loadLists() {
+  state.lists = [];
+  if (!supa || !state.user) return;
+  try {
+    const { data, error } = await supa.from('lists')
+      .select('id,name,items,created_at')
+      .eq('user_id', state.user.id)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    state.lists = data || [];
+  } catch (e) { console.error('Load lists failed:', e); state.lists = []; }
+}
+
+async function createList(name) {
+  name = (name || '').trim();
+  if (!name || !supa || !state.user) return null;
+  try {
+    const { data, error } = await supa.from('lists')
+      .insert({ user_id: state.user.id, name, items: [] })
+      .select().single();
+    if (error) throw error;
+    state.lists.push(data);
+    return data;
+  } catch (e) { console.error(e); toast('Could not create list'); return null; }
+}
+
+async function deleteList(id) {
+  if (!confirm('Delete this list? Your titles stay in your library — only the list is removed.')) return;
+  try {
+    const { error } = await supa.from('lists').delete().eq('id', id);
+    if (error) throw error;
+    state.lists = state.lists.filter(l => l.id !== id);
+    updateListsView();
+    toast('List deleted');
+  } catch (e) { console.error(e); toast('Could not delete list'); }
+}
+
+async function saveListItems(list) {
+  try {
+    const { error } = await supa.from('lists').update({ items: list.items }).eq('id', list.id);
+    if (error) throw error;
+  } catch (e) { console.error(e); toast('Save failed'); }
+}
+
+function listHas(list, id, type) {
+  return (list.items || []).some(it => isSame(it, id, type));
+}
+
+async function toggleInList(listId, id, type) {
+  const list = state.lists.find(l => l.id === listId);
+  if (!list) return;
+  const item = (state.currentMovie && isSame(state.currentMovie, id, type))
+    ? state.currentMovie : await fetchSummary(id, type);
+  if (!item) return;
+  list.items = list.items || [];
+  if (listHas(list, id, type)) {
+    list.items = list.items.filter(it => !isSame(it, id, type));
+  } else {
+    list.items.unshift(summarize(item, type));
+  }
+  await saveListItems(list);
+  renderListPicker(id, type);
+  if (state.view === 'lists') updateListsView();
+}
+
+// ---- "Add to list" picker (shown inside the title modal) ----
+function listPickerItemsHtml(id, type) {
+  if (!state.lists.length) return `<div class="list-menu-empty">No lists yet — create one below.</div>`;
+  return state.lists.map(l => `
+    <label class="list-check">
+      <input type="checkbox" ${listHas(l, id, type) ? 'checked' : ''} onchange="toggleInList('${l.id}', ${id}, '${type}')">
+      <span class="list-check-name">${escapeHtml(l.name)}</span>
+      <span class="list-check-count">${(l.items || []).length}</span>
+    </label>`).join('');
+}
+function renderListPicker(id, type) {
+  const el = document.getElementById('list-menu-items');
+  if (el) el.innerHTML = listPickerItemsHtml(id, type);
+}
+function toggleListMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById('list-menu');
+  if (m) m.classList.toggle('open');
+}
+async function createListFromInput(id, type) {
+  const inp = document.getElementById('new-list-name');
+  if (!inp) return;
+  const name = inp.value.trim();
+  if (!name) return;
+  const list = await createList(name);
+  inp.value = '';
+  if (list) await toggleInList(list.id, parseInt(id, 10), type);
+  renderListPicker(parseInt(id, 10), type);
+}
+
+// ---- Lists view (the Lists tab) ----
+function createListPrompt() {
+  const name = prompt('Name your new list:');
+  if (name && name.trim()) createList(name.trim()).then(() => updateListsView());
+}
+function updateListsView() {
+  const wrap = document.getElementById('lists-container');
+  if (!wrap) return;
+  if (!state.lists.length) {
+    wrap.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">≣</div>
+        <div class="empty-title">No lists yet</div>
+        <div class="empty-text">Make lists like “Comfort movies” or “Watch with friends,” then add titles from any film or show using the “+ List” button.</div>
+      </div>`;
+    return;
+  }
+  wrap.innerHTML = state.lists.map(l => {
+    const items = l.items || [];
+    return `
+      <div class="list-block">
+        <div class="list-block-head">
+          <div>
+            <h3 class="list-block-name">${escapeHtml(l.name)}</h3>
+            <span class="list-block-count">${items.length} title${items.length === 1 ? '' : 's'}</span>
+          </div>
+          <button class="list-del" onclick="deleteList('${l.id}')" title="Delete list">Delete</button>
+        </div>
+        ${items.length
+          ? `<div class="row">${items.map(it => cardHtml(it)).join('')}</div>`
+          : `<div class="list-empty-row">Empty — open any title and tap “+ List” to add it here.</div>`}
+      </div>`;
+  }).join('');
 }
 
 function newWatchedEntry(item, type) {
