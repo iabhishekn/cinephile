@@ -79,13 +79,16 @@ async function storageGet(key) {
   }
 }
 async function storageSet(key, value) {
+  // local cache (best effort) — the source of truth is Supabase when logged in
   try {
-    if (hasWindowStorage) { await window.storage.set(key, value); return true; }
-    localStorage.setItem(key, value); return true;
+    if (hasWindowStorage) { await window.storage.set(key, value); }
+    else { localStorage.setItem(key, value); }
   } catch (e) {
-    try { localStorage.setItem(key, value); return true; }
-    catch (_) { console.error('Storage set failed:', e); return false; }
+    try { localStorage.setItem(key, value); } catch (_) {}
   }
+  // any change to the library schedules a debounced cloud sync
+  if (key === 'watchlist' || key === 'watched') scheduleSync();
+  return true;
 }
 async function storageDelete(key) {
   try {
@@ -94,6 +97,112 @@ async function storageDelete(key) {
   } catch (e) {
     try { localStorage.removeItem(key); return true; } catch (_) { return false; }
   }
+}
+
+// ============================================================
+// SUPABASE — auth + cloud sync of the user's library
+// ============================================================
+// These two values are SAFE to expose in the browser: the anon key is public by
+// design, and Row Level Security on the `libraries` table is what actually keeps
+// each user's data private. >>> Replace both with YOUR project's values <<<
+const SUPABASE_URL = 'https://oacchsabcyjhgqlqtijc.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2Noc2FiY3lqaGdxbHF0aWpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzOTAwMjEsImV4cCI6MjA5NDk2NjAyMX0.NgigEIVFy4USGvKjd5m-Q0gC1WRSlu2H_Qrxl4cqnNY';
+const supa = (typeof window !== 'undefined' && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+let _syncTimer = null;
+function scheduleSync() {
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(syncLibrary, 600);
+}
+async function syncLibrary() {
+  if (!supa || !state.user) return;
+  try {
+    await supa.from('libraries').upsert({
+      user_id: state.user.id,
+      watchlist: state.watchlist,
+      watched: state.watched,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) { console.error('Cloud sync failed:', e); }
+}
+async function loadLibrary() {
+  if (!supa || !state.user) { state.watchlist = []; state.watched = []; return; }
+  try {
+    const { data, error } = await supa
+      .from('libraries').select('watchlist,watched')
+      .eq('user_id', state.user.id).maybeSingle();
+    if (error) throw error;
+    if (data) {
+      state.watchlist = data.watchlist || [];
+      state.watched = data.watched || [];
+    } else {
+      state.watchlist = []; state.watched = [];
+      await supa.from('libraries').insert({ user_id: state.user.id, watchlist: [], watched: [] });
+    }
+  } catch (e) {
+    console.error('Load library failed:', e);
+    state.watchlist = []; state.watched = [];
+  }
+}
+
+// ---- Auth UI ----
+function showAuth(msg) {
+  const el = document.getElementById('auth-overlay');
+  if (el) el.classList.add('active');
+  document.body.classList.add('locked');
+  if (msg) authMsg(msg);
+}
+function hideAuth() {
+  const el = document.getElementById('auth-overlay');
+  if (el) el.classList.remove('active');
+  document.body.classList.remove('locked');
+}
+function authMsg(text, ok) {
+  const el = document.getElementById('auth-msg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.style.color = ok ? 'var(--text-muted)' : 'var(--accent2)';
+}
+function authMode(mode) {
+  state.authMode = mode;
+  document.getElementById('auth-signin-tab').classList.toggle('active', mode === 'signin');
+  document.getElementById('auth-signup-tab').classList.toggle('active', mode === 'signup');
+  document.getElementById('auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+  authMsg('');
+}
+async function authSubmit() {
+  if (!supa) { authMsg('Login is not configured yet.'); return; }
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  if (!email || !password) { authMsg('Enter your email and password.'); return; }
+  if (password.length < 6) { authMsg('Password must be at least 6 characters.'); return; }
+  const btn = document.getElementById('auth-submit');
+  const original = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Please wait…';
+  try {
+    if (state.authMode === 'signup') {
+      const { data, error } = await supa.auth.signUp({ email, password });
+      if (error) throw error;
+      if (!data.session) { authMsg('Account created — sign in now.', true); authMode('signin'); }
+    } else {
+      const { error } = await supa.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+  } catch (e) {
+    authMsg(e.message || 'Something went wrong.');
+  } finally {
+    btn.disabled = false; btn.textContent = original;
+  }
+}
+async function signInGoogle() {
+  if (!supa) return;
+  await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+}
+async function signOut() {
+  closeProfileMenu();
+  if (supa) await supa.auth.signOut();
 }
 
 // ============================================================
@@ -114,22 +223,52 @@ async function tmdb(path, params = {}) {
 // SETUP
 // ============================================================
 async function init() {
-  state.watchlist = JSON.parse(await storageGet('watchlist') || '[]');
-  state.watched = JSON.parse(await storageGet('watched') || '[]');
+  if (!supa) { showAuth('Login is not configured. Add your Supabase keys to app.js.'); return; }
+  authMode('signin');
+  try {
+    const { data: { session } } = await supa.auth.getSession();
+    if (session && session.user) await onLoggedIn(session.user);
+    else showAuth();
+  } catch (e) { showAuth(); }
+
+  supa.auth.onAuthStateChange((_event, session) => {
+    if (session && session.user) {
+      if (!state.user || state.user.id !== session.user.id) onLoggedIn(session.user);
+    } else {
+      onLoggedOut();
+    }
+  });
+}
+
+async function onLoggedIn(user) {
+  state.user = user;
+  hideAuth();
+  await loadLibrary();
 
   // Backfill media_type for items saved before TV support.
   let migrated = false;
   [state.watchlist, state.watched].forEach(list => {
     list.forEach(it => { if (!it.media_type) { it.media_type = 'movie'; migrated = true; } });
   });
-  if (migrated) {
-    await storageSet('watchlist', JSON.stringify(state.watchlist));
-    await storageSet('watched', JSON.stringify(state.watched));
-  }
+  if (migrated) scheduleSync();
+
+  const chip = document.getElementById('user-email');
+  if (chip) chip.textContent = user.email || 'Signed in';
+  const av = document.querySelector('.avatar');
+  if (av && user.email) av.textContent = user.email[0].toUpperCase();
 
   loadBrowseData();
   updateWatchlistView();
   updateWatchedView();
+}
+
+function onLoggedOut() {
+  state.user = null;
+  state.watchlist = [];
+  state.watched = [];
+  updateWatchlistView();
+  updateWatchedView();
+  showAuth();
 }
 
 function openSettings() {
