@@ -592,6 +592,27 @@ function heroGoto(i) {
   renderHero(state.heroItems[i], i);
   startHeroRotate();
 }
+function heroStep(dir) {
+  const items = state.heroItems || [];
+  if (items.length < 2) return;
+  const n = (state.heroIndex + dir + items.length) % items.length;
+  heroGoto(n);
+}
+function attachHeroSwipe() {
+  const hero = document.querySelector('#hero-container .hero');
+  if (!hero) return;
+  let startX = null;
+  const begin = x => { startX = x; };
+  const finish = x => {
+    if (startX === null) return;
+    const dx = x - startX; startX = null;
+    if (Math.abs(dx) > 50) heroStep(dx < 0 ? 1 : -1);
+  };
+  hero.addEventListener('touchstart', e => begin(e.touches[0].clientX), { passive: true });
+  hero.addEventListener('touchend', e => finish(e.changedTouches[0].clientX), { passive: true });
+  hero.addEventListener('mousedown', e => begin(e.clientX));
+  hero.addEventListener('mouseup', e => finish(e.clientX));
+}
 function startHeroRotate() {
   clearInterval(state.heroTimer);
   if (!(state.heroItems && state.heroItems.length > 1)) return;
@@ -620,6 +641,10 @@ function renderHero(item, index = 0) {
     <div class="hero">
       <div class="hero-bg" style="background-image:url('${bg}')"></div>
       <div class="hero-overlay"></div>
+      ${items.length > 1 ? `
+        <button class="hero-arrow left" onclick="event.stopPropagation();heroStep(-1)" aria-label="Previous">‹</button>
+        <button class="hero-arrow right" onclick="event.stopPropagation();heroStep(1)" aria-label="Next">›</button>
+      ` : ''}
       <div class="hero-content">
         <div class="hero-eyebrow">${eyebrow}</div>
         <h1 class="hero-title">${escapeHtml(getTitle(item))}</h1>
@@ -642,6 +667,7 @@ function renderHero(item, index = 0) {
       </div>
     </div>
   `;
+  attachHeroSwipe();
   enrichHero(item);
 }
 
