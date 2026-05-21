@@ -196,10 +196,6 @@ async function authSubmit() {
     btn.disabled = false; btn.textContent = original;
   }
 }
-async function signInGoogle() {
-  if (!supa) return;
-  await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
-}
 async function signOut() {
   closeProfileMenu();
   if (supa) await supa.auth.signOut();
