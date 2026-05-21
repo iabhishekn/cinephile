@@ -359,6 +359,7 @@ async function loadBrowseData() {
     const top = stamp(topRated.results, media);
     state.heroItems = tr.filter(x => x.backdrop_path).slice(0, 5);
     if (state.heroItems[0]) renderHero(state.heroItems[0], 0);
+    startHeroRotate();
     renderGrid('trending-grid', tr.slice(0, 18));
     renderGrid('popular-grid', pop.slice(0, 18));
     renderGrid('toprated-grid', top.slice(0, 18));
@@ -421,18 +422,63 @@ function genreNames(item, max = 2) {
   return (item.genre_ids || []).map(id => GENRES[id]).filter(Boolean).slice(0, max);
 }
 
+function fmtRuntime(min) {
+  if (!min) return null;
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h}h ${m}m` : `${m}m`;
+}
+
+// Lazily fetch runtime + age rating for the featured title and refresh the hero.
+async function enrichHero(item) {
+  if (item._enriched) return;
+  item._enriched = true;
+  try {
+    const type = getType(item);
+    const data = await tmdb(`/${type}/${item.id}`, {
+      append_to_response: type === 'movie' ? 'release_dates' : 'content_ratings'
+    });
+    if (type === 'movie') {
+      item._runtime = data.runtime || null;
+      const regions = (data.release_dates && data.release_dates.results) || [];
+      const reg = regions.find(r => r.iso_3166_1 === 'US') || regions[0];
+      item._cert = (reg && (reg.release_dates || []).map(d => d.certification).find(c => c)) || null;
+    } else {
+      item._runtime = (data.episode_run_time && data.episode_run_time[0]) || null;
+      const regions = (data.content_ratings && data.content_ratings.results) || [];
+      const reg = regions.find(r => r.iso_3166_1 === 'US') || regions[0];
+      item._cert = (reg && reg.rating) || null;
+    }
+    if (state.heroItem === item) renderHero(item, state.heroIndex);
+  } catch (e) { /* meta is optional — ignore failures */ }
+}
+
+function heroGoto(i) {
+  renderHero(state.heroItems[i], i);
+  startHeroRotate();
+}
+function startHeroRotate() {
+  clearInterval(state.heroTimer);
+  if (!(state.heroItems && state.heroItems.length > 1)) return;
+  state.heroTimer = setInterval(() => {
+    const n = (state.heroIndex + 1) % state.heroItems.length;
+    renderHero(state.heroItems[n], n);
+  }, 8000);
+}
+
 function renderHero(item, index = 0) {
   state.heroItem = item;
+  state.heroIndex = index;
   const type = getType(item);
   const bg = item.backdrop_path ? IMG_BACKDROP + item.backdrop_path : '';
   const year = getYear(item);
   const rating = item.vote_average ? item.vote_average.toFixed(1) : 'N/A';
   const eyebrow = type === 'tv' ? 'Featured Series' : 'Featured This Week';
   const genres = genreNames(item, 2);
+  const runtime = fmtRuntime(item._runtime);
   const items = state.heroItems || [];
   const dots = items.length > 1
     ? `<div class="hero-dots">${items.map((_, i) =>
-        `<span class="hero-dot ${i === index ? 'active' : ''}" onclick="renderHero(state.heroItems[${i}], ${i})"></span>`).join('')}</div>`
+        `<span class="hero-dot ${i === index ? 'active' : ''}" onclick="heroGoto(${i})"></span>`).join('')}</div>`
     : '';
   document.getElementById('hero-container').innerHTML = `
     <div class="hero">
@@ -445,7 +491,9 @@ function renderHero(item, index = 0) {
           <span class="rating">${rating}</span>
           ${year ? `<span>${year}</span>` : ''}
           ${genres.map(g => `<span>${g}</span>`).join('')}
-          ${type === 'tv' ? `<span>Series</span>` : ''}
+          ${runtime ? `<span>${runtime}</span>` : ''}
+          ${item._cert ? `<span class="cert">${escapeHtml(item._cert)}</span>` : ''}
+          ${type === 'tv' && !genres.length ? `<span>Series</span>` : ''}
         </div>
         <p class="hero-overview">${escapeHtml(item.overview || '')}</p>
         <div class="hero-actions">
@@ -458,6 +506,7 @@ function renderHero(item, index = 0) {
       </div>
     </div>
   `;
+  enrichHero(item);
 }
 
 function renderGrid(containerId, items) {

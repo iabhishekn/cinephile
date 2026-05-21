@@ -2,7 +2,7 @@
 
 A personal film & TV tracker — browse, search, build a watchlist, track shows down to the episode, rate what you've seen, and watch a taste profile build itself from your history. Powered by [The Movie Database (TMDB)](https://www.themoviedb.org/).
 
-**Live demo:** _add your Vercel URL here once deployed_
+**Live demo:** https://cinephiles1.vercel.app
 
 ---
 

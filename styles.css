@@ -1741,3 +1741,10 @@
   }
   .hero-dot.active { background: var(--grad); width: 34px; }
   .hero-dot:hover { background: rgba(255,255,255,0.5); }
+
+  /* Hero age-certificate pill */
+  .hero-meta .cert {
+    border-color: var(--border-strong);
+    font-weight: 700;
+    color: #fff;
+  }
