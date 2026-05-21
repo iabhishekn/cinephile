@@ -102,9 +102,7 @@ async function storageDelete(key) {
 // ============================================================
 // SUPABASE — auth + cloud sync of the user's library
 // ============================================================
-// These two values are SAFE to expose in the browser: the anon key is public by
-// design, and Row Level Security on the `libraries` table is what actually keeps
-// each user's data private. >>> Replace both with YOUR project's values <<<
+// Add your Supabase Project URL + anon public key below:
 const SUPABASE_URL = 'https://oacchsabcyjhgqlqtijc.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2Noc2FiY3lqaGdxbHF0aWpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzOTAwMjEsImV4cCI6MjA5NDk2NjAyMX0.NgigEIVFy4USGvKjd5m-Q0gC1WRSlu2H_Qrxl4cqnNY';
 const supa = (typeof window !== 'undefined' && window.supabase)
@@ -655,7 +653,42 @@ function renderGrid(containerId, items) {
 
 function scrollRow(id, dir) {
   const el = document.getElementById(id);
-  if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+  if (el) el.scrollBy({ left: dir * 560, behavior: 'smooth' });
+}
+
+// Full "View all" category page
+const CATEGORY_DEFS = {
+  trending: { title: 'Trending', sub: 'This Week', path: m => `/trending/${m}/week` },
+  new:      { title: 'New Releases', sub: 'Just Added', path: m => m === 'movie' ? '/movie/now_playing' : '/tv/on_the_air' },
+  toprated: { title: 'Top Rated', sub: 'Critically Acclaimed', path: m => `/${m}/top_rated` },
+};
+async function openCategory(kind) {
+  const def = CATEGORY_DEFS[kind];
+  if (!def) return;
+  const media = state.browseMedia;
+  state.view = 'category';
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-category').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('category-sub').textContent = def.sub + ' · ' + (media === 'movie' ? 'Films' : 'Series');
+  document.getElementById('category-title').textContent = def.title;
+  const grid = document.getElementById('category-grid');
+  grid.innerHTML = '<div class="skeleton"></div>'.repeat(12);
+  try {
+    const [p1, p2] = await Promise.all([
+      tmdb(def.path(media), { page: 1 }),
+      tmdb(def.path(media), { page: 2 }),
+    ]);
+    const all = stamp([...(p1.results || []), ...(p2.results || [])], media).filter(x => x.poster_path);
+    const seen = new Set();
+    const uniq = all.filter(x => !seen.has(x.id) && seen.add(x.id));
+    renderGrid('category-grid', uniq);
+  } catch (e) {
+    console.error(e);
+    grid.innerHTML = '';
+    toast('Failed to load');
+  }
 }
 
 function toggleProfileMenu(e) {
@@ -1211,6 +1244,8 @@ function recsHtml(m, type) {
 
 function closeModal() {
   document.getElementById('movie-modal').classList.remove('active');
+  // Wipe the content so any playing trailer (YouTube iframe) is destroyed and stops.
+  document.getElementById('modal-content').innerHTML = '';
   document.body.style.overflow = '';
   state.currentMovie = null;
   state.expandedSeasons = {};

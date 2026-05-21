@@ -78,7 +78,7 @@
           <div class="section-title-sub">This Week</div>
           <h2 class="section-title">Trending</h2>
         </div>
-        <span class="view-all" onclick="scrollRow('trending-grid',1)">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></span>
+        <span class="view-all" onclick="openCategory('trending')">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></span>
       </div>
       <div class="row-wrap">
         <button class="row-arrow left" onclick="scrollRow('trending-grid',-1)" aria-label="Scroll left">‹</button>
@@ -95,7 +95,7 @@
           <div class="section-title-sub">Just Added</div>
           <h2 class="section-title">New Releases</h2>
         </div>
-        <span class="view-all" onclick="scrollRow('popular-grid',1)">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></span>
+        <span class="view-all" onclick="openCategory('new')">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></span>
       </div>
       <div class="row-wrap">
         <button class="row-arrow left" onclick="scrollRow('popular-grid',-1)" aria-label="Scroll left">‹</button>
@@ -112,7 +112,7 @@
           <div class="section-title-sub">Critically Acclaimed</div>
           <h2 class="section-title">Top Rated</h2>
         </div>
-        <span class="view-all" onclick="scrollRow('toprated-grid',1)">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></span>
+        <span class="view-all" onclick="openCategory('toprated')">View all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></span>
       </div>
       <div class="row-wrap">
         <button class="row-arrow left" onclick="scrollRow('toprated-grid',-1)" aria-label="Scroll left">‹</button>
@@ -123,6 +123,18 @@
         <button class="row-arrow right" onclick="scrollRow('toprated-grid',1)" aria-label="Scroll right">›</button>
       </div>
     </div>
+  </section>
+
+  <!-- CATEGORY (View all) PAGE -->
+  <section class="view" id="view-category">
+    <button class="cat-back" onclick="switchView('browse')">← Back</button>
+    <div class="section-header">
+      <div>
+        <div class="section-title-sub" id="category-sub"></div>
+        <h2 class="section-title" id="category-title"></h2>
+      </div>
+    </div>
+    <div class="grid" id="category-grid"></div>
   </section>
 
   <!-- SEARCH VIEW -->

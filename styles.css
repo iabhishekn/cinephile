@@ -1683,19 +1683,18 @@
     position: absolute; top: 38%;
     transform: translateY(-50%);
     width: 42px; height: 42px; border-radius: 50%;
-    background: rgba(19,17,39,0.9);
+    background: rgba(19,17,39,0.92);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border-strong);
     color: #fff; cursor: pointer; z-index: 5;
     display: grid; place-items: center;
     font-size: 1.5rem; line-height: 1;
-    opacity: 0; transition: opacity .2s, background .2s;
+    opacity: 0.95; transition: background .2s, transform .15s;
   }
-  .row-wrap:hover .row-arrow { opacity: 1; }
-  .row-arrow.left { left: -10px; }
-  .row-arrow.right { right: -10px; }
+  .row-arrow.left { left: 2px; }
+  .row-arrow.right { right: 2px; }
   .row-arrow:hover { background: var(--grad); border-color: transparent; }
-  @media (hover: none) { .row-arrow { display: none; } }
+  .row-arrow:active { transform: translateY(-50%) scale(0.92); }
 
   /* Avatar / profile menu */
   .profile-btn {
@@ -1922,3 +1921,12 @@
     text-transform: uppercase; letter-spacing: 0.18em; color: var(--accent2);
     padding-bottom: 0.85rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border);
   }
+
+  /* Category (View all) page */
+  .cat-back {
+    background: none; border: 1px solid var(--border); color: var(--text-muted);
+    font-family: var(--sans); font-size: 0.82rem; font-weight: 600;
+    padding: 0.5rem 1.1rem; border-radius: 999px; cursor: pointer;
+    margin-bottom: 1.5rem; transition: all .2s;
+  }
+  .cat-back:hover { color: #fff; border-color: var(--border-strong); }
