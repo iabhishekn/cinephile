@@ -256,7 +256,7 @@ async function onLoggedIn(user) {
   const chip = document.getElementById('user-email');
   if (chip) chip.textContent = user.email || 'Signed in';
   const av = document.querySelector('.avatar');
-  if (av && user.email) av.textContent = user.email[0].toUpperCase();
+  if (av) av.textContent = profileName()[0].toUpperCase();
 
   loadBrowseData();
   updateWatchlistView();
@@ -2083,7 +2083,61 @@ document.querySelectorAll('#watchlist-filters .chip').forEach(chip => {
 // ============================================================
 // STATS / CINEMA DNA
 // ============================================================
+function profileName() {
+  const u = state.user;
+  if (u && u.user_metadata && u.user_metadata.display_name) return u.user_metadata.display_name;
+  if (u && u.email) return u.email.split('@')[0];
+  return 'Cinephile';
+}
+function renderProfileHeader() {
+  const el = document.getElementById('profile-header');
+  if (!el) return;
+  const name = profileName();
+  const films = state.watched.filter(w => getType(w) === 'movie').length;
+  const series = state.watched.filter(w => getType(w) === 'tv').length;
+  const wl = state.watchlist.length;
+  const lists = (state.lists || []).length;
+  const initial = (name[0] || 'C').toUpperCase();
+  el.innerHTML = `
+    <div class="profile-hero">
+      <div class="profile-avatar">${escapeHtml(initial)}</div>
+      <div class="profile-id">
+        <div class="profile-name">
+          <span id="profile-name-text">${escapeHtml(name)}</span>
+          <button class="profile-edit" onclick="editProfileName()">edit</button>
+        </div>
+        <div class="profile-sub">${escapeHtml((state.user && state.user.email) || '')}</div>
+      </div>
+    </div>
+    <div class="profile-stats">
+      <div class="pstat"><div class="pstat-num">${films + series}</div><div class="pstat-label">Watched</div></div>
+      <div class="pstat"><div class="pstat-num">${films}</div><div class="pstat-label">Films</div></div>
+      <div class="pstat"><div class="pstat-num">${series}</div><div class="pstat-label">Series</div></div>
+      <div class="pstat"><div class="pstat-num">${wl}</div><div class="pstat-label">Watchlist</div></div>
+      <div class="pstat"><div class="pstat-num">${lists}</div><div class="pstat-label">Lists</div></div>
+    </div>`;
+}
+async function editProfileName() {
+  const name = prompt('Your display name:', profileName());
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  try {
+    const { error } = await supa.auth.updateUser({ data: { display_name: trimmed } });
+    if (error) throw error;
+    if (state.user) {
+      state.user.user_metadata = state.user.user_metadata || {};
+      state.user.user_metadata.display_name = trimmed;
+    }
+    renderProfileHeader();
+    const av = document.querySelector('header .avatar');
+    if (av) av.textContent = trimmed[0].toUpperCase();
+    toast('Name updated');
+  } catch (e) { console.error(e); toast('Could not update name'); }
+}
+
 async function updateStatsView() {
+  renderProfileHeader();
   const body = document.getElementById('stats-body');
   const empty = document.getElementById('stats-empty');
   if (state.watched.length === 0) {

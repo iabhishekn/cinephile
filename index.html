@@ -41,7 +41,7 @@
       <button class="nav-btn" data-view="watchlist" onclick="switchView('watchlist')">Watchlist</button>
       <button class="nav-btn" data-view="watched" onclick="switchView('watched')">Watched</button>
       <button class="nav-btn" data-view="lists" onclick="switchView('lists')">Lists</button>
-      <button class="nav-btn" data-view="stats" onclick="switchView('stats')">Stats</button>
+      <button class="nav-btn" data-view="stats" onclick="switchView('stats')">Profile</button>
     </nav>
     <div class="header-actions">
       <button class="profile-btn" onclick="toggleProfileMenu(event)" aria-label="Profile menu">
@@ -224,10 +224,12 @@
   <section class="view" id="view-stats">
     <div class="section-header">
       <div>
-        <div class="section-title-sub">Your Taste</div>
-        <h2 class="section-title">Cinema DNA</h2>
+        <div class="section-title-sub">Your Space</div>
+        <h2 class="section-title">Profile</h2>
       </div>
     </div>
+    <div id="profile-header"></div>
+    <div class="profile-divider">Cinema DNA</div>
     <div id="stats-body"></div>
     <div class="empty" id="stats-empty">
       <div class="empty-icon">✦</div>
