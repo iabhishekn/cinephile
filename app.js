@@ -347,19 +347,21 @@ function closeReel() {
 
 async function loadBrowseData() {
   const media = state.browseMedia;
+  const freshPath = media === 'movie' ? '/movie/now_playing' : '/tv/on_the_air';
   try {
-    const [trending, popular, topRated] = await Promise.all([
+    const [trending, fresh, topRated] = await Promise.all([
       tmdb(`/trending/${media}/week`),
-      tmdb(`/${media}/popular`),
+      tmdb(freshPath),
       tmdb(`/${media}/top_rated`),
     ]);
     const tr  = stamp(trending.results, media);
-    const pop = stamp(popular.results, media);
+    const pop = stamp(fresh.results, media);
     const top = stamp(topRated.results, media);
-    if (tr[0]) renderHero(tr[0]);
+    state.heroItems = tr.filter(x => x.backdrop_path).slice(0, 5);
+    if (state.heroItems[0]) renderHero(state.heroItems[0], 0);
     renderGrid('trending-grid', tr.slice(0, 18));
-    renderGrid('popular-grid', pop.slice(0, 12));
-    renderGrid('toprated-grid', top.slice(0, 12));
+    renderGrid('popular-grid', pop.slice(0, 18));
+    renderGrid('toprated-grid', top.slice(0, 18));
     renderContinueWatching();
   } catch (e) {
     console.error(e);
@@ -383,17 +385,55 @@ function renderContinueWatching() {
           <h2 class="section-title">Continue Watching</h2>
         </div>
       </div>
-      <div class="hscroll">${inProgress.map(s => cardHtml(s)).join('')}</div>
+      <div class="cw-row">${inProgress.map(s => cwCardHtml(s)).join('')}</div>
     </div>`;
 }
 
-function renderHero(item) {
+function cwCardHtml(s) {
+  const bg = s.backdrop_path ? IMG_BACKDROP + s.backdrop_path
+           : (s.poster_path ? IMG_POSTER + s.poster_path : '');
+  const total = entryAired(s);
+  const w = Math.min(tvWatchedCount(s), total);
+  const pct = total ? Math.round(w / total * 100) : 0;
+  const remaining = Math.max(total - w, 0);
+  return `
+    <div class="cw-card" onclick="openTitle(${s.id}, 'tv')">
+      <div class="cw-bg" style="background-image:url('${bg}')"></div>
+      <div class="cw-overlay"></div>
+      <div class="cw-play"><span>▶</span></div>
+      <div class="cw-remaining">${remaining} ep${remaining === 1 ? '' : 's'} left</div>
+      <div class="cw-info">
+        <div class="cw-title">${escapeHtml(getTitle(s))}</div>
+        <div class="cw-sub">${w} of ${total} episodes watched</div>
+      </div>
+      <div class="cw-progress"><span style="width:${pct}%"></span></div>
+    </div>`;
+}
+
+const GENRES = {
+  28:'Action',12:'Adventure',16:'Animation',35:'Comedy',80:'Crime',99:'Documentary',
+  18:'Drama',10751:'Family',14:'Fantasy',36:'History',27:'Horror',10402:'Music',
+  9648:'Mystery',10749:'Romance',878:'Sci-Fi',10770:'TV Movie',53:'Thriller',
+  10752:'War',37:'Western',10759:'Action & Adventure',10762:'Kids',10763:'News',
+  10764:'Reality',10765:'Sci-Fi & Fantasy',10766:'Soap',10767:'Talk',10768:'War & Politics'
+};
+function genreNames(item, max = 2) {
+  return (item.genre_ids || []).map(id => GENRES[id]).filter(Boolean).slice(0, max);
+}
+
+function renderHero(item, index = 0) {
   state.heroItem = item;
   const type = getType(item);
   const bg = item.backdrop_path ? IMG_BACKDROP + item.backdrop_path : '';
   const year = getYear(item);
   const rating = item.vote_average ? item.vote_average.toFixed(1) : 'N/A';
   const eyebrow = type === 'tv' ? 'Featured Series' : 'Featured This Week';
+  const genres = genreNames(item, 2);
+  const items = state.heroItems || [];
+  const dots = items.length > 1
+    ? `<div class="hero-dots">${items.map((_, i) =>
+        `<span class="hero-dot ${i === index ? 'active' : ''}" onclick="renderHero(state.heroItems[${i}], ${i})"></span>`).join('')}</div>`
+    : '';
   document.getElementById('hero-container').innerHTML = `
     <div class="hero">
       <div class="hero-bg" style="background-image:url('${bg}')"></div>
@@ -402,17 +442,19 @@ function renderHero(item) {
         <div class="hero-eyebrow">${eyebrow}</div>
         <h1 class="hero-title">${escapeHtml(getTitle(item))}</h1>
         <div class="hero-meta">
-          <span class="rating">★ ${rating}</span>
+          <span class="rating">${rating}</span>
           ${year ? `<span>${year}</span>` : ''}
+          ${genres.map(g => `<span>${g}</span>`).join('')}
           ${type === 'tv' ? `<span>Series</span>` : ''}
         </div>
         <p class="hero-overview">${escapeHtml(item.overview || '')}</p>
         <div class="hero-actions">
-          <button class="btn btn-primary" onclick="openTitle(${item.id}, '${type}')">View Details</button>
+          <button class="btn btn-primary" onclick="openTitle(${item.id}, '${type}')">▶ View Details</button>
           <button class="btn btn-secondary" onclick="toggleWatchlist(${item.id}, '${type}', event)">
             ${isInWatchlist(item.id, type) ? '✓ In Watchlist' : '+ Add to Watchlist'}
           </button>
         </div>
+        ${dots}
       </div>
     </div>
   `;
@@ -423,6 +465,21 @@ function renderGrid(containerId, items) {
   if (!items || items.length === 0) { container.innerHTML = ''; return; }
   container.innerHTML = items.map(m => cardHtml(m)).join('');
 }
+
+function scrollRow(id, dir) {
+  const el = document.getElementById(id);
+  if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+}
+
+function toggleProfileMenu(e) {
+  e.stopPropagation();
+  document.getElementById('profile-menu').classList.toggle('open');
+}
+function closeProfileMenu() {
+  const m = document.getElementById('profile-menu');
+  if (m) m.classList.remove('open');
+}
+document.addEventListener('click', closeProfileMenu);
 
 function cardHtml(m, opts = {}) {
   const type = getType(m);
@@ -453,7 +510,7 @@ function cardHtml(m, opts = {}) {
           : `<div class="card-placeholder">${escapeHtml((getTitle(m) || '?')[0])}</div>`
         }
         ${type === 'tv' ? `<div class="card-type-badge">Series</div>` : ''}
-        ${rating ? `<div class="card-rating-badge">★ ${rating}</div>` : ''}
+        ${rating ? `<div class="card-rating-badge">${rating}</div>` : ''}
         ${userRating ? `<div class="card-user-rating" ${ratingPos}>My ★ ${userRating}</div>` : ''}
         ${tvOverlay}
       </div>
