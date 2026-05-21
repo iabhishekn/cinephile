@@ -105,8 +105,8 @@ async function storageDelete(key) {
 // These two values are SAFE to expose in the browser: the anon key is public by
 // design, and Row Level Security on the `libraries` table is what actually keeps
 // each user's data private. >>> Replace both with YOUR project's values <<<
-const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_ANON_PUBLIC_KEY';
+const SUPABASE_URL = 'https://oacchsabcyjhgqlqtijc.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2Noc2FiY3lqaGdxbHF0aWpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzOTAwMjEsImV4cCI6MjA5NDk2NjAyMX0.NgigEIVFy4USGvKjd5m-Q0gC1WRSlu2H_Qrxl4cqnNY';
 const supa = (typeof window !== 'undefined' && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
