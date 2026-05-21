@@ -105,8 +105,8 @@ async function storageDelete(key) {
 // These two values are SAFE to expose in the browser: the anon key is public by
 // design, and Row Level Security on the `libraries` table is what actually keeps
 // each user's data private. >>> Replace both with YOUR project's values <<<
-const SUPABASE_URL = 'https://oacchsabcyjhgqlqtijc.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2Noc2FiY3lqaGdxbHF0aWpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzOTAwMjEsImV4cCI6MjA5NDk2NjAyMX0.NgigEIVFy4USGvKjd5m-Q0gC1WRSlu2H_Qrxl4cqnNY';
+const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_PUBLIC_KEY';
 const supa = (typeof window !== 'undefined' && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -880,7 +880,7 @@ function modalBack() {
 async function loadTitle(id, type) {
   state.expandedSeasons = {};
   try {
-    const data = await tmdb('/' + type + '/' + id, { append_to_response: 'credits,videos,recommendations' });
+    const data = await tmdb('/' + type + '/' + id, { append_to_response: 'credits,videos,recommendations,watch/providers' });
     data.media_type = type;
     state.currentMovie = data;
     renderTitleModal(data);
@@ -1116,6 +1116,8 @@ function renderTitleModal(m) {
         </div>
       ` : ''}
 
+      ${watchProvidersHtml(m)}
+
       ${isTV ? renderTvSeasons(m) : ''}
 
       ${trailerSectionHtml(m, 0)}
@@ -1141,6 +1143,41 @@ function renderTitleModal(m) {
       ` : ''}
 
       ${recsHtml(m, type)}
+    </div>
+  `;
+}
+
+function watchProvidersHtml(m) {
+  const all = m['watch/providers'] && m['watch/providers'].results;
+  if (!all) return '';
+  // Prefer the user's region (India), fall back to US, then anything available.
+  const region = all.IN || all.US || all[Object.keys(all)[0]];
+  if (!region) return '';
+  // flatrate = subscription streaming; rent / buy = paid. Show streaming first.
+  const groups = [
+    { label: 'Stream', list: region.flatrate },
+    { label: 'Rent', list: region.rent },
+    { label: 'Buy', list: region.buy },
+  ].filter(g => g.list && g.list.length);
+  if (!groups.length) return '';
+  const seen = new Set();
+  const chip = p => {
+    if (seen.has(p.provider_id)) return '';
+    seen.add(p.provider_id);
+    return `<div class="wp-logo" title="${escapeHtml(p.provider_name)}">
+      <img src="${IMG_BASE}original${p.logo_path}" alt="${escapeHtml(p.provider_name)}" loading="lazy">
+    </div>`;
+  };
+  return `
+    <div class="modal-section">
+      <div class="modal-section-title">Where to Watch <span class="wp-region">India</span></div>
+      ${groups.map(g => `
+        <div class="wp-row">
+          <span class="wp-label">${g.label}</span>
+          <div class="wp-logos">${g.list.map(chip).join('')}</div>
+        </div>
+      `).join('')}
+      <div class="wp-note">Availability via JustWatch · tap a title's streaming app to watch there</div>
     </div>
   `;
 }
